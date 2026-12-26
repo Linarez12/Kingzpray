@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>SUMI</title>
+<meta name="claude:search" content="Videojuego de graffiti 3D estilo anime nocturno, jugable en el navegador. El jugador recorre un barrio japonés corriendo, en patineta o en bici, hace parkour y pinta muros con aerosol, marcador y chorreador. Tonos neón morados y rosas, city pop y boom bap.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+$GODOT_HEAD_INCLUDE
+<style>
+html,body{margin:0;height:100%;background:#120824;color:#fff0d2;overflow:hidden;touch-action:none;font:700 17px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#canvas{display:block;position:absolute;inset:0;outline:0}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:linear-gradient(#120824,#3a1266 62%,#ff4f9f 62.2%,#2a0d4c 63%,#120824)}
+#load img{width:min(66vw,440px);max-height:48vh;object-fit:contain}
+#bar{width:min(66vw,360px);height:14px;border:3px solid #120824;background:#1c0f38;transform:skewX(-14deg)}
+#bar i{display:block;height:100%;width:0;background:#ffd23a}
+#msg{text-align:center;max-width:32em;padding:0 20px}
+#rot{display:none;font-weight:600}
+@media(orientation:portrait) and (pointer:coarse){#rot{display:block}}
+</style></head><body>
+<canvas id="canvas" tabindex="0">Este navegador no puede mostrar el juego.</canvas>
+<div id="load"><img alt="SUMI" src="logo.png"><div id="bar"><i></i></div><div id="msg">Preparando la noche…</div><div id="rot">Gira el teléfono para jugar mejor</div></div>
+<script>
+const GZ=false; // el empaquetador lo pone en true: baja index.wasm y index.pck comprimidos
+if(GZ){const f0=window.fetch.bind(window);window.fetch=async(u,o)=>{const s=String(u&&u.url||u);const m=s.match(/index\.(wasm|pck)$/);if(!m)return f0(u,o);
+ const r=await f0(s.replace(/index\.(wasm|pck)$/,'game_$1.bin'),o);if(!r.ok)return r;return new Response(r.body.pipeThrough(new DecompressionStream('gzip')),{headers:{'Content-Type':m[1]=='wasm'?'application/wasm':'application/octet-stream'}})}}
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+{const cfg=$GODOT_CONFIG,thr=$GODOT_THREADS_ENABLED;const bar=document.querySelector('#bar i'),msg=document.getElementById('msg'),load=document.getElementById('load');
+const bad=t=>{msg.textContent=t;bar.parentNode.style.display='none'};
+const miss=Engine.getMissingFeatures({threads:thr});
+if(miss.length)bad('A este navegador le falta: '+miss.join(', ')+'. Prueba con Chrome actualizado.');
+else{const e=new Engine(cfg);e.startGame({onProgress:(a,b)=>{if(a>0&&b>0){bar.style.width=Math.min(100,a/b*100)+'%';msg.textContent='Cargando el barrio… '+Math.round(Math.min(1,a/b)*100)+' %'}}}).then(()=>load.remove(),x=>bad('No se pudo iniciar: '+(x&&x.message||x)))}
+}
+</script></body></html>
