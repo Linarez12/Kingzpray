@@ -50,7 +50,15 @@ func close():
 func _save(s): if s.vp and strokes>0: var im=s.vp.get_texture().get_image(); if im: im.save_png("user://spot_%d.png"%s.id)
 func _show(t): canN.visible=t=="can"; markN.visible=t=="marker" or t=="book"; mopN.visible=t=="mop"; bookN.visible=t=="book"
 var idle:=0.0
-func _stand(): var aside=smoothstep(1.1,1.5,idle); var p=target+pl.pt.n*lerpf(.64,.85,aside)-cur.u*lerpf(.40,1.10,aside); pl.pt.stand=Vector3(p.x,0,p.z)
+func _stand(): # al dejar de pintar, Kai sale del encuadre de la pieza por el lado mas cercano
+	var aside=smoothstep(1.1,1.5,idle); var x=(target-cur.o).dot(cur.u); var ax=x-1.1
+	if aside>0 and not cur.cov.is_empty():
+		var a=1e9; var b=-1e9
+		for k in cur.cov: a=minf(a,k.x*.25); b=maxf(b,k.x*.25+.25)
+		a-=cur.sz.x/2+.60; b+=.60-cur.sz.x/2; var lim=cur.sz.x/2+.15; var okA=a>-lim and absf(a-x)<3.2; var okB=b<lim and absf(b-x)<3.2
+		if okA and (not okB or absf(a-x)<=absf(b-x)): ax=a
+		elif okB: ax=b
+	var p=cur.o+cur.u*lerpf(x-.40,ax,aside)+pl.pt.n*lerpf(.64,.80,aside); pl.pt.stand=Vector3(p.x,0,p.z)
 func set_color(i:int): col=i; var c=Color(COLORS[i]); for m in [canlab,marklab,moplab]: m.set_shader_parameter("tint",Vector3(c.r,c.g,c.b))
 func set_cap(c:String):
 	if tool!="can" or c==cap or capT>0: return
