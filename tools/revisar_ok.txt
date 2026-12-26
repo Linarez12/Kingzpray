@@ -1,0 +1,6 @@
+_load(); if arg.has("q"): quality=int(arg.q)
+scale3=SC3[quality]; _vsize(); w.maxl=16 if quality>0 else 9
+var d=(tgt-foc); var k=1-exp(-dt*(1.1 if paint.painting else
+var p=loops[n]; var t=linear_to_db(maxf(v,.001)); p.volume_d
+var w=f.get_string_size(s,0,-1,int(z*S)).x; var q=p*S; if al
+psl=move_toward(psl,1.0 if pw else 0.0,dt*(6.0 if pw else 4.

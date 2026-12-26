@@ -24,7 +24,7 @@ def shop(seed,base,ac):
         d.rectangle((0,y,500,y+7),fill=tuple(int(c*.45) for c in base));x=6
         while x<490: w=r.randint(12,34);h=r.randint(26,50);d.rectangle((x,y-h,x+w,y),fill=r.choice(ac),outline=(30,18,34),width=2);x+=w+r.randint(2,10)
     d.rectangle((0,215,500,280),fill=tuple(int(c*.6) for c in base));
-    if seed%2: # clientes en silueta
+    if False: # clientes en silueta
         for k in range(3): x=r.randint(40,440);d.ellipse((x-17,96,x+17,134),fill=(40,24,50));d.rounded_rectangle((x-30,132,x+30,280),18,fill=(40,24,50))
     for x in(0,166,333,494): d.rectangle((x,0,x+6,280),fill=(28,22,34))
     return im

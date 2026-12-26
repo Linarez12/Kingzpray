@@ -4,10 +4,12 @@ HERE=os.path.dirname(__file__);OUT=HERE+'/../data/';REG=json.load(open(HERE+'/re
 hx=lambda h:tuple(int(h[i:i+2],16)/255 for i in(0,2,4)); r=np.random.default_rng(77); pick=lambda l:l[int(r.integers(len(l)))]
 UP=np.array((0.,1,0)); CELL=20.0
 class M:
-    def __init__(s): s.v=[];s.n=[];s.c=[];s.u=[];s.i=[]
+    def __init__(s): s.v=[];s.n=[];s.c=[];s.u=[];s.i=[];s.m=[]
     def quad(s,a,b,c,d,col,em=0,uv=None,nn=None):
         a,b,c,d=[np.asarray(q,float) for q in(a,b,c,d)];n=np.cross(b-a,d-a);n=n/(np.linalg.norm(n)+1e-12);k=len(s.v)
+        s.m.append(MT[0] if uv is None or len(uv)<5 else uv[4]);uv=uv[:4] if uv else None
         s.v+=[a,b,c,d];s.n+=nn or [n]*4;s.c+=[(*col,em)]*4;s.u+=uv or [(0,0)]*4;s.i+=[(k,k+2,k+1),(k,k+3,k+2)]
+MT=[0] # material actual: 0 yeso 1 azulejo 2 ladrillo 3 lamina 4 madera 5 baldosa 6 metal liso, 20+ ventana
 G=M();SG=M();SC=M();COL=[];SPOT=[];RAIL=[];LIGHT=[];LADDER=[];SEAT=[];LAMP=[]
 def basis(ry=0,rx=0,rz=0):
     cy,sy=math.cos(ry),math.sin(ry);cx,sx=math.cos(rx),math.sin(rx);cz,sz=math.cos(rz),math.sin(rz)
@@ -57,11 +59,10 @@ def facade(o,u,n,w,h,col,y0=0,gh=3.4,fh=2.9,lit=.5,style='shop',det=1.,first=Non
         for b in range(nb):
             x=(b+.5)*bw;ww,wh=min(1.45,bw*.70),1.40;on=r.random()<lit;c=pick(WC) if on else hx('231f45')
             if not far: deco(P(x,y+1.45,.02),(ww+.14,wh+.14,.04),lt if b%2 else dk,ry=ry,skip='b')
-            deco(P(x,y+1.45,.045),(ww,wh,.012),c,.80 if on else 0,ry=ry,skip='brltd')
+            wk=int(r.integers(12)) if on else 12+int(r.integers(4)); a=P(x-ww/2,y+1.45-wh/2,.052)
+            G.quad(a,a+u*ww,a+u*ww+UP*wh,a+UP*wh,c if on else hx('3a3a6a'),.80 if on else 0,[(0,1),(1,1),(1,0),(0,0),20+wk])
             if not far:
-                deco(P(x,y+1.45,.056),(.05,wh,.012),dk,ry=ry,skip='btd')
-                if on and r.random()<.55: deco(P(x-ww*.30,y+1.45,.053),(ww*.36,wh,.006),tuple(k*.70 for k in c),.55,ry=ry,skip='brltd')
-                if on and r.random()<.12: deco(P(x+ww*.18,y+1.15,.054),(.30,.80,.006),(.10,.06,.16),0,ry=ry,skip='brltd') # alguien en la ventana
+                deco(P(x,y+1.45,.060),(.05,wh,.02),dk,ry=ry,skip='btd');deco(P(x,y+1.45-wh/2-.05,.10),(ww+.24,.07,.20),lt,ry=ry)
                 if not bal and r.random()<.30*det: ac(P(x+r.random()*.2-.1,y+.42,.21),ry,solid=y<9)
         if bal and not far:
             box(P(w/2,y+.10,.45),(w*.94,.12,.90),dk,ry=ry);box(P(w/2,y+.62,.87),(w*.94,.92,.05),hx('2e2b4a'),ry=ry,vis=False)
@@ -86,6 +87,7 @@ def vsign(o,n,y,h): # letrero vertical perpendicular a la fachada
     else: sign(nm,a,n,w,h,s if (np.cross(UP,s)@n)>0 else -s)
     for q in(.2,.8): deco(o+n*.14+UP*(y+h*q),(.30 if abs(n[0])>.5 else .06,.06,.30 if abs(n[2])>.5 else .06),(.1,.1,.16))
 def block(x0,x1,z0,z1,y0,h,col,N='',S='',E='',W='',par=.0,lit=.5,roof=True,gh=3.4,first=None,det=1.):
+    mm=MT[0]; MT[0]=[1,2,0,1,3,2,0][int(abs(x0*7+z0*13+h*3))%7]
     box(((x0+x1)/2,y0+h/2,(z0+z1)/2),(x1-x0,h,z1-z0),col,skip='d'); dk=tuple(c*.62 for c in col)
     for st,o,u,n,w in((N,(x1,y0,z1),(-1,0,0),(0,0,1),x1-x0),(S,(x0,y0,z0),(1,0,0),(0,0,-1),x1-x0),(E,(x1,y0,z0),(0,0,1),(1,0,0),z1-z0),(W,(x0,y0,z1),(0,0,-1),(-1,0,0),z1-z0)):
         u=np.cross(UP,n); o=np.array(o,float)
@@ -93,6 +95,7 @@ def block(x0,x1,z0,z1,y0,h,col,N='',S='',E='',W='',par=.0,lit=.5,roof=True,gh=3.
         if st: facade(o,u,n,w,h,col,y0=y0,gh=gh if st in('shop','shut') else .6,lit=lit,style=st,first=first,det=det)
     if par>0:
         for c,z in((((x0+x1)/2,y0+h+par/2,z0+.1),(x1-x0,par,.2)),(((x0+x1)/2,y0+h+par/2,z1-.1),(x1-x0,par,.2)),((x0+.1,y0+h+par/2,(z0+z1)/2),(.2,par,z1-z0-.4)),((x1-.1,y0+h+par/2,(z0+z1)/2),(.2,par,z1-z0-.4))): box(c,z,dk,skip='d')
+    MT[0]=mm
 def spot(o,n,w,h,name): SPOT.append(dict(o=[float(q) for q in o],n=[float(q) for q in n],w=w,h=h,name=name)) # o = centro inferior del panel
 def ladder(p,n,h): # escalera de gato trepable
     p=np.array(p,float);n=np.array(n,float);u=np.cross(UP,n);c=hx('c05080')
@@ -144,19 +147,22 @@ def blob(c,rr,col,n=6,seed=0):
             a,b,cc,d=V(i,j),V(i,j+1),V(i+1,j+1),V(i+1,j);G.quad(a[0],b[0],cc[0],d[0],col,nn=[a[1],b[1],cc[1],d[1]])
 def tree(p,h=4.2,col='b04a90',seed=0):
     p=np.array(p,float);box(p+UP*.18,(1.3,.36,1.3),hx('4a4468'));tube(p,p+UP*h*.62,.11,hx('3a2440'),n=6,r2=.07,solid=True)
-    q=np.random.default_rng(seed)
-    for k in range(5): a=q.random()*6.3;blob(p+UP*(h*(.66+.09*k))+np.array((math.cos(a),0,math.sin(a)))*.55*(k<4),(1.0+.3*q.random(),.72,1.0+.3*q.random()),tuple(np.array(hx(col))*(.75+.12*k)),6,seed*7+k)
+    q=np.random.default_rng(seed);MT[0]=8
+    for _ in range(150): # hojas sueltas alrededor de la copa
+        d=q.normal(size=3);d/=np.linalg.norm(d);c=p+UP*h*.80+d*np.array((1.55,1.0,1.55))*(.82+.28*q.random());t=np.cross(d,q.normal(size=3));t/=np.linalg.norm(t);b=np.cross(d,t);s=.10+.10*q.random();cc=tuple(np.minimum(1,np.array(hx(col))*(.8+.55*q.random())));G.quad(c-t*s,c-b*s*.6,c+t*s,c+b*s*.6,cc,nn=[d]*4);G.quad(c-t*s,c+b*s*.6,c+t*s,c-b*s*.6,cc,nn=[d]*4)
+    for k in range(7): a=q.random()*6.3;blob(p+UP*(h*(.64+.065*k))+np.array((math.cos(a),0,math.sin(a)))*.55*(k<6)*1.25,(.95+.3*q.random(),.70,.95+.3*q.random()),tuple(np.array(hx(col))*(.72+.09*k)),9,seed*7+k)
+    MT[0]=0
 def car(p,ry,col): # estacionado
     p=np.array(p,float);B=basis(ry);Q=lambda a,b,c:p+B@np.array((a,b,c))
     box(Q(0,.52,0),(1.66,.52,4.1),col,ry=ry);box(Q(0,1.02,-.15),(1.44,.56,2.1),(.10,.09,.20),ry=ry);deco(Q(0,1.32,-.15),(1.36,.05,1.95),col,ry=ry)
     for a in(-.78,.78):
         for c in(-1.28,1.28): tube(Q(a-.09,.31,c),Q(a+.09,.31,c),.31,(.07,.06,.11),n=12);tube(Q(a*1.12-.01,.31,c),Q(a*1.12+.012,.31,c),.17,(.6,.6,.7),n=8)
     for a in(-.58,.58): deco(Q(a,.58,2.055),(.34,.16,.02),(.55,.52,.45),0,ry=ry);deco(Q(a,.62,-2.055),(.36,.14,.02),hx('8a1030'),.5,ry=ry)
-def bench(p,ry): p=np.array(p,float);B=basis(ry);box(p+UP*.42,(1.7,.07,.46),hx('8a4a5a'),ry=ry);[box(p+B@np.array((a,.19,0)),(.08,.38,.40),hx('3a3658'),ry=ry) for a in(-.7,.7)];SEAT.append((*p,ry))
+def bench(p,ry): p=np.array(p,float);B=basis(ry);MT[0]=4;box(p+UP*.42,(1.7,.07,.46),hx('8a4a5a'),ry=ry);[box(p+B@np.array((a,.19,0)),(.08,.38,.40),hx('3a3658'),ry=ry) for a in(-.7,.7)];MT[0]=0;SEAT.append((*p,ry))
 def bin_(p,c='3a5aa0'): tube(p,np.array(p)+UP*.85,.26,hx(c),n=10,r2=.29,solid=True)
 def cone_(p): p=np.array(p,float);box(p+UP*.02,(.36,.04,.36),hx('e0502a'));tube(p+UP*.04,p+UP*.62,.13,hx('ff6a30'),n=8,r2=.03,solid=True);tube(p+UP*.26,p+UP*.38,.105,hx('f4eef8'),n=8,r2=.08,cap=False)
-def crate(p,s=.7,c='a8683a',ry=0): box(np.array(p,float)+UP*s/2,(s,s,s),hx(c),ry=ry);[deco(np.array(p,float)+UP*s*q,(s+.02,.05,s+.02),tuple(k*.7 for k in hx(c)),ry=ry) for q in(.12,.88)]
-def dump(p,ry): p=np.array(p,float);box(p+UP*.60,(2.0,1.1,1.1),hx('34609a'),ry=ry);box(p+UP*1.18,(2.06,.08,1.16),hx('28406a'),ry=ry);B=basis(ry);spotn=B@np.array((0,0,1.));return p+spotn*.55,spotn
+def crate(p,s=.7,c='a8683a',ry=0): MT[0]=4;box(np.array(p,float)+UP*s/2,(s,s,s),hx(c),ry=ry);[deco(np.array(p,float)+UP*s*q,(s+.02,.05,s+.02),tuple(k*.7 for k in hx(c)),ry=ry) for q in(.12,.88)];MT[0]=0
+def dump(p,ry): p=np.array(p,float);MT[0]=3;box(p+UP*.60,(2.0,1.1,1.1),hx('34609a'),ry=ry);box(p+UP*1.18,(2.06,.08,1.16),hx('28406a'),ry=ry);B=basis(ry);spotn=B@np.array((0,0,1.));MT[0]=0;return p+spotn*.55,spotn
 def pole(p,arm,h=7.8):
     p=np.array(p,float);arm=np.array(arm,float);tube(p,p+UP*h,.14,hx('6a6488'),n=7,r2=.10,solid=True)
     for y in(h-.35,h-1.,h-2.2): deco(p+UP*y,(1.9 if abs(arm[0])>.5 else .1,.09,.1 if abs(arm[0])>.5 else 1.9),hx('3f3c5c'))
@@ -166,6 +172,37 @@ def dump_mesh(m,name,cell):
     for i,q in enumerate(k): D.setdefault(q,[]).append(i)
     meta=[];blob=b''
     for q,ix in D.items():
-        tt=t[ix];us,inv=np.unique(tt.ravel(),return_inverse=True);a=np.concatenate([v[us].tobytes() and np.frombuffer(v[us].tobytes(),'<u1'),np.frombuffer(n[us].tobytes(),'<u1'),np.frombuffer((c[us]*255).clip(0,255).round().astype('<u1').tobytes(),'<u1'),np.frombuffer(u[us].tobytes(),'<u1'),np.frombuffer(inv.astype('<i4').tobytes(),'<u1')]).tobytes()
+        tt=t[ix];us,inv=np.unique(tt.ravel(),return_inverse=True);a=b''.join([v[us].tobytes(),n[us].tobytes(),(c[us]*255).clip(0,255).round().astype('<u1').tobytes(),u[us].tobytes(),inv.astype('<i4').tobytes()])
         meta.append([len(blob),len(us),len(inv)]);blob+=a
     open(OUT+name+'.bin','wb').write(blob);print(name,'tris',len(t),'bloques',len(D),len(blob)//1024,'KB');return meta
+def dump_city(m,name,cell,step=1.8):
+    """subdivide, hornea luz de neon con sombras + luna + oclusion (bake.c) y guarda por bloques"""
+    import ctypes,subprocess
+    V=np.array(m.v,np.float32).reshape(-1,4,3);N=np.array(m.n,np.float32).reshape(-1,4,3);C=np.array(m.c,np.float32).reshape(-1,4,4)[:,0];U=np.array(m.u,np.float32).reshape(-1,4,2);MM=np.array(m.m,np.float32)
+    lu=np.linalg.norm(V[:,1]-V[:,0],axis=1);lv=np.linalg.norm(V[:,3]-V[:,0],axis=1);ce=V.mean(1);near=(np.abs(ce[:,0])<62)&(np.abs(ce[:,2])<62)
+    # descarta caras tapadas: su centro queda dentro de una caja solida
+    out=[];quads=[]
+    vs=[];ns=[];cs=[];us=[];cu=[];idx=[];cell_=[];k=0
+    for q in range(len(V)):
+        st=step if near[q] else 1e9; em=C[q,3]>.5; nu=1 if em else max(1,int(math.ceil(lu[q]/st-.15)));nv=1 if em else max(1,int(math.ceil(lv[q]/st-.15)))
+        if abs(N[q,0,1])>.9 and ce[q,1]<-.1: continue
+        a=np.linspace(0,1,nu+1,dtype=np.float32);b=np.linspace(0,1,nv+1,dtype=np.float32);A,B=np.meshgrid(a,b);A=A.ravel()[:,None];B=B.ravel()[:,None];W=lambda T:(T[0]*(1-A)+T[1]*A)*(1-B)+(T[3]*(1-A)+T[2]*A)*B
+        vs.append(W(V[q]));ns.append(W(N[q]));w=len(A);cs.append(np.repeat(C[q][None],w,0));win=MM[q]>=20
+        us.append(W(U[q]) if win else np.concatenate([A*lu[q],B*lv[q]],1));cu.append(np.repeat(np.array([[lu[q],lv[q],MM[q],0]],np.float32),w,0))
+        g=(np.arange(nv)[:,None]*(nu+1)+np.arange(nu)).ravel()+k;idx.append(np.stack([g,g+nu+2,g+1,g,g+nu+1,g+nu+2],1).reshape(-1,3));cell_+=[(int(math.floor(ce[q,0]/cell)) if near[q] else 99*int(np.sign(ce[q,0])),int(math.floor(ce[q,2]/cell)) if near[q] else 99*int(np.sign(ce[q,2])))]*(nu*nv*2);k+=w
+    v=np.concatenate(vs).astype('<f4');n=np.concatenate(ns).astype('<f4');n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9;c=np.concatenate(cs);u=np.concatenate(us).astype('<f4');cu=np.concatenate(cu);t=np.concatenate(idx)
+    so='/tmp/bake.so';subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC','-fopenmp','-o',so,HERE+'/bake.c','-lm']);L=ctypes.CDLL(so);f=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    col=np.array(COL,np.float32).copy();li=np.array(LIGHT,np.float32).copy();o=np.zeros((len(v),5),np.float32);vv=v.copy();nn=n.copy();key=np.array(KEY,np.float32)
+    L.bake(f(vv),f(nn),len(v),f(col),len(col),f(li),len(li),f(key),f(o))
+    # mapa de luz de la calle
+    R=480;gx,gz=np.meshgrid((np.arange(R)+.5)/R*120-60,(np.arange(R)+.5)/R*120-60);gv=np.stack([gx.ravel(),np.full(R*R,.01),gz.ravel()],1).astype(np.float32).copy();gn=np.tile(np.array([[0,1,0]],np.float32),(R*R,1)).copy();go=np.zeros((R*R,5),np.float32);L.bake(f(gv),f(gn),R*R,f(col),len(col),f(li),len(li),f(key),f(go))
+    from PIL import Image
+    im=np.concatenate([np.sqrt(np.clip(go[:,:3]/3,0,1)),go[:,3:4]],1).reshape(R,R,4);Image.fromarray((im*255).astype(np.uint8)).save(OUT+'../tex/ground.png')
+    b0=np.concatenate([np.sqrt(np.clip(o[:,:3]/3,0,1)),o[:,3:4]],1);b0=(b0*255).round().astype('<u1');cu[:,3]=o[:,4];cc=(c*255).clip(0,255).round().astype('<u1');cu=cu.astype('<f4');p3=lambda a,b,d:(a.astype(np.float64)*65536+b*256.+d).astype('<f4')
+    pk=np.stack([p3(cc[:,0],cc[:,1],cc[:,2]),p3(b0[:,0],b0[:,1],b0[:,2]),p3(cc[:,3],b0[:,3],(cu[:,3]*255).clip(0,255).round()),cu[:,2]],1).astype('<f4');D={}
+    for i,q in enumerate(cell_): D.setdefault(q,[]).append(i)
+    meta=[];blob=b''
+    for q,ix in D.items():
+        w,inv=np.unique(t[ix].ravel(),return_inverse=True);a=b''.join([v[w].tobytes(),n[w].tobytes(),pk[w].tobytes(),u[w].tobytes(),cu[w,:2].astype('<f4').tobytes(),inv.astype('<i4').tobytes()]);meta.append([len(blob),len(w),len(inv)]);blob+=a
+    open(OUT+name+'.bin','wb').write(blob);print(name,'tris',len(t),'verts',len(v),'bloques',len(D),len(blob)//1024,'KB');return meta
+KEY=(0,1,0)

@@ -1,7 +1,7 @@
 import cairocffi as cairo,numpy as np,cv2,math,os
 T=os.path.join(os.path.dirname(__file__),'../tex/');hx=lambda h:[int(h[i:i+2],16)/255 for i in(0,2,4)];W,H=4096,2048;s=cairo.ImageSurface(cairo.FORMAT_RGB24,W,H);c=cairo.Context(s);r=np.random.default_rng(11)
 g=cairo.LinearGradient(0,0,0,1024)
-for o,k in[(0,'05041a'),(.40,'0e0a34'),(.66,'2a1768'),(.82,'6a2590'),(.93,'c03a92'),(1,'f0708a')]: g.add_color_stop_rgb(o,*hx(k))
+for o,k in[(0,'0a1238'),(.35,'132260'),(.62,'27479c'),(.80,'5a6cc8'),(.92,'c88ad0'),(1,'ffb4b8')]: g.add_color_stop_rgb(o,*hx(k))
 c.set_source(g);c.paint()
 for i in range(1100):
     x,y=r.random()*W,r.random()**1.25*860;c.arc(x,y,.7+1.5*r.random()**2,0,7);c.set_source_rgba(.85,.85,1,.25+.65*r.random()*(1-y/1000));c.fill()
@@ -25,6 +25,6 @@ sh=np.roll(np.roll(n,14,0),-18,1)
 cov=.60-.13*np.exp(-((yy-.62)/.20)**2)-.05*np.exp(-((yy-.92)/.08)**2)+.10*(yy<.25)
 m=np.clip((n-cov)*60,0,1);lit=np.clip((n-sh+.004)*140,0,1);deep=np.clip((n-cov-.075)*50,0,1);w=np.clip((yy-.50)/.42,0,1)
 bgr=lambda h:np.array(hx(h)[::-1],np.float32)*255
-c0=bgr('251a63')*(1-w[...,None])+bgr('5c2688')*w[...,None];c1=bgr('3f2f96')*(1-w[...,None])+bgr('a83e9e')*w[...,None];c2=bgr('6a55c8')*(1-w[...,None])+bgr('f07ab0')*w[...,None]
+c0=bgr('1a2c6c')*(1-w[...,None])+bgr('5a58ac')*w[...,None];c1=bgr('30509c')*(1-w[...,None])+bgr('9a80c8')*w[...,None];c2=bgr('6a92dc')*(1-w[...,None])+bgr('ffc4d4')*w[...,None]
 col=c1*(1-deep[...,None])+c0*deep[...,None];col=col*(1-lit[...,None]*.85)+c2*lit[...,None]*.85
-a[:1024]=a[:1024]*(1-m[...,None]*.94)+col*m[...,None]*.94;a+=r.normal(size=(H,W,1)).astype(np.float32)*3.2;a[1024:]=a[1023:1024];cv2.imwrite(T+'sky.jpg',cv2.resize(a.clip(0,255).astype(np.uint8)[:1200],(4096,1200)),[cv2.IMWRITE_JPEG_QUALITY,90])
+a[:1024]=a[:1024]*(1-m[...,None]*.94)+col*m[...,None]*.94;a+=r.normal(size=(H,W,1)).astype(np.float32)*1.2;a[1024:]=a[1023:1024];cv2.imwrite(T+'sky.jpg',cv2.resize(a.clip(0,255).astype(np.uint8)[:1200],(4096,1200)),[cv2.IMWRITE_JPEG_QUALITY,90])

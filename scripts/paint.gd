@@ -5,14 +5,16 @@ const CAPS={
 	skinny={r=.022,br="skinny",flow=.95,drip=.30,name="SKINNY"}, soft={r=.048,br="soft",flow=.80,drip=.45,name="SOFT"},
 	fat={r=.098,br="fat",flow=.72,drip=.55,name="FAT"}, calig={r=.055,br="calig",flow=.95,drip=.20,name="CALIG"}}
 const TOOLS={can={name="LATA"},marker={r=.0125,br="mark",flow=1.0,drip=.0,name="MARCADOR"},mop={r=.026,br="mark",flow=1.0,drip=2.6,name="CHORREADOR"}}
-const COLORS=["ffffff","120c1c","fff0c0","ffd23a","ff7a2e","f0326e","ff5fae","b04bff","5a30c0","2f6bff","35d6cf","18a39b","4fd05a","1f7a4a","8a4a2a","9a96b8"]
+static var COLORS=["ffffff","120c1c","fff0c0","ffd23a","ff7a2e","f0326e","ff5fae","b04bff","5a30c0","2f6bff","35d6cf","18a39b","4fd05a","1f7a4a","8a4a2a","9a96b8"]
 var w:World; var pl:Player; var camr:Camera3D; var spots:=[]; var cur={}; var tool:="can"; var cap:="soft"; var col:=0; var dist:=.16; var press_:=1.0; var pxm:=170.0; var strokes:=0; var stroke:={}; var tex:={}; var last=null; var lastuv:=Vector2.ZERO; var painting:=false; var target:=Vector3.ZERO; var carry:=0.0; var speedv:=0.0
 var canN:Node3D; var canlab:ShaderMaterial; var capn:={}; var markN:Node3D; var marklab:ShaderMaterial; var mopN:Node3D; var moplab:ShaderMaterial; var bookN:Node3D; var guide:ImageTexture; var gon:=false; var gpos:=Vector2.ZERO; var gsize:=2.2; var tm:=0.0; var mist:MeshInstance3D; var mistm:ShaderMaterial; var cone:MeshInstance3D; var conem:ShaderMaterial; var shakeT:=0.0; var capT:=0.0; var nextcap:=""; var used:={}
 class Pen extends Node2D:
-	var todo:=[]; var drips:=[]; var base:Texture2D; var clear:=false; var mat:CanvasItemMaterial
+	var todo:=[]; var drips:=[]; var lay:=[]; var base:Texture2D; var clear:=false; var mat:CanvasItemMaterial
 	func _init(): mat=CanvasItemMaterial.new(); mat.blend_mode=CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA; material=mat
 	func _draw():
 		if base: draw_texture(base,Vector2.ZERO); base=null
+		for l in lay: draw_texture_rect(l[0],l[1],false)
+		lay.clear()
 		for s in todo: draw_set_transform(s[0],s[3],Vector2.ONE); draw_texture_rect(s[4],Rect2(-s[2],-s[2],2*s[2],2*s[2]),false,s[1])
 		draw_set_transform(Vector2.ZERO); todo.clear()
 func setup(world:World,p:Player,quality:int):
@@ -29,8 +31,8 @@ func _lab()->ShaderMaterial: var m=w.toon(0); m.set_shader_parameter("ambient_co
 func _make(s):
 	var n=Vector3(s.n[0],s.n[1],s.n[2]); var o=Vector3(s.o[0],s.o[1],s.o[2])+n*.012; var sz=Vector2(s.w,s.h); var m=ShaderMaterial.new(); m.shader=load("res://shaders/spot.gdshader"); var sh=String(s.name).begins_with("Persiana"); m.set_shader_parameter("base",World.tx("shutter.jpg" if sh else "wall.jpg")); m.set_shader_parameter("btile",Vector2(.8,.8) if sh else Vector2(.156,.312)); m.set_shader_parameter("noise_tex",w.no); m.set_shader_parameter("size",sz); w.mats.append(m)
 	var q=MeshInstance3D.new(); var qm=QuadMesh.new(); qm.size=sz; q.mesh=qm; q.material_override=m; q.cast_shadow=0; q.transform=Transform3D(Basis(Vector3.UP.cross(n),Vector3.UP,n),o+Vector3.UP*sz.y/2); add_child(q)
-	spots.append({id=spots.size(),name=s.name,o=o,n=n,u=Vector3.UP.cross(n),sz=sz,m=m,vp=null,pen=null,hist=[],cov={},done=false,node=q})
-	var f="user://spot_%d.png"%(spots.size()-1); if FileAccess.file_exists(f): var im=Image.load_from_file(f); if im: _canvas(spots[-1]); spots[-1].b0=ImageTexture.create_from_image(im); spots[-1].pen.base=spots[-1].b0; _flush(spots[-1]); spots[-1].done=true
+	spots.append({id=spots.size(),name=s.name,o=o,n=n,u=Vector3.UP.cross(n),sz=sz,m=m,vp=null,pen=null,hist=[],cov={},done=false,node=q,own="",over=false})
+	var f="user://spot_%d.png"%(spots.size()-1); if FileAccess.file_exists(f): var im=Image.load_from_file(f); if im: _canvas(spots[-1]); spots[-1].b0=ImageTexture.create_from_image(im); spots[-1].pen.base=spots[-1].b0; _flush(spots[-1])
 func _canvas(s):
 	if s.vp: return
 	var vp=SubViewport.new(); vp.size=Vector2i(s.sz*pxm); vp.transparent_bg=true; vp.disable_3d=true; vp.render_target_clear_mode=SubViewport.CLEAR_MODE_ONCE; vp.render_target_update_mode=SubViewport.UPDATE_ONCE; var p=Pen.new(); vp.add_child(p); add_child(vp); s.vp=vp; s.pen=p; s.m.set_shader_parameter("paint",vp.get_texture()); s.m.set_shader_parameter("has",1.0)
@@ -40,16 +42,35 @@ func near_spot(p:Vector3)->Dictionary:
 	for s in spots: var r=p-s.o; var d=r.dot(s.n); var x=r.dot(s.u); if d>-.1 and d<bd and absf(x)<s.sz.x/2+.3 and r.y>-.7 and r.y<s.sz.y: b=s; bd=d
 	return b
 func open(s):
-	cur=s; _canvas(s); var x=clampf((pl.global_position-s.o).dot(s.u),-s.sz.x/2+.3,s.sz.x/2-.3); pl.velocity=Vector3.ZERO; pl.set_state(Player.PAINT); pl.pt.n=s.n; target=s.o+s.u*x+Vector3.UP*clampf(1.35-(s.o.y-pl.global_position.y),.2,s.sz.y-.2); pl.pt.target=target; _stand(); pl.pt.tool=tool; _show(tool); pl.rig.mask.visible=tool=="can"; shakeT=1.1 if tool=="can" and press_<.98 else 0.0
+	cur=s; _canvas(s); s.cov={}; if s.over: _bake_over(s)
+	var x=clampf((pl.global_position-s.o).dot(s.u),-s.sz.x/2+.3,s.sz.x/2-.3); pl.velocity=Vector3.ZERO; pl.set_state(Player.PAINT); pl.pt.n=s.n; target=s.o+s.u*x+Vector3.UP*clampf(1.35-(s.o.y-pl.global_position.y),.2,s.sz.y-.2); pl.pt.target=target; _stand(); pl.pt.tool=tool; _show(tool); pl.rig.set_mask(tool=="can"); shakeT=1.1 if tool=="can" and press_<.98 else 0.0
 func close():
 	if cur.is_empty(): return
 	if painting: end()
-	_save(cur); var s=cur; cur={}; pl.set_state(Player.GROUND); _show(""); pl.rig.mask.visible=false; mist.visible=false; cone.mesh.clear_surfaces(); used.clear()
-	var c=float(s.cov.size())/maxf(1.0,s.sz.x*s.sz.y*16.0); if strokes>0: piece_done.emit(s,c); s.done=true
+	_save(cur); var s=cur; cur={}; pl.set_state(Player.GROUND); _show(""); pl.rig.set_mask(false); mist.visible=false; cone.mesh.clear_surfaces(); used.clear()
+	var c=float(s.cov.size())/maxf(1.0,s.sz.x*s.sz.y*16.0); if strokes>0: piece_done.emit(s,c)
 	strokes=0
 func _save(s): if s.vp and strokes>0: var im=s.vp.get_texture().get_image(); if im: im.save_png("user://spot_%d.png"%s.id)
 func _show(t): canN.visible=t=="can"; markN.visible=t=="marker" or t=="book"; mopN.visible=t=="mop"; bookN.visible=t=="book"
 var idle:=0.0
+static var PRE:={}
+static func rival_tex(k:String,pre:=false)->Texture2D:
+	if not pre: return load("res://tex/gp_%s.png"%k)
+	if not PRE.has(k): var im:Image=load("res://tex/gp_%s.png"%k).get_image(); im.premultiply_alpha(); PRE[k]=ImageTexture.create_from_image(im)
+	return PRE[k]
+func set_rival(s,k:String,over:=false,anim:=false): # bomba de una pandilla: debajo (muro ajeno) o encima (te tacharon)
+	s.over=over; if k=="": s.m.set_shader_parameter("rk",0.0); return
+	s.rk=k; s.m.set_shader_parameter("rtex",rival_tex(k)); s.m.set_shader_parameter("over",1.0 if over else 0.0)
+	if anim: var t=create_tween(); t.tween_method(func(v): s.m.set_shader_parameter("rk",v),0.0,1.0,3.0)
+	else: s.m.set_shader_parameter("rk",1.0)
+func _bake_over(s): # al abrir un muro tachado, el tachon pasa a ser parte del lienzo y se pinta encima
+	var rh=minf(s.sz.y*.98,s.sz.x*.333)*pxm; var c=Vector2(s.sz)*pxm*.5; s.pen.lay.append([rival_tex(s.rk,true),Rect2(c-Vector2(rh*1.5,rh*.5),Vector2(rh*3,rh))]); _flush(s); s.over=false; s.m.set_shader_parameter("rk",0.0); s.hist.clear(); await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
+	if s.vp and s.hist.is_empty(): var im=s.vp.get_texture().get_image(); if im: s.b0=ImageTexture.create_from_image(im)
+func unlock(k:String,_q:=false):
+	var c={kuro="e8b84a",kitsu="ff2fd0",doku="b6ff2e"}[k]
+	if not COLORS.has(c): COLORS.append(c)
+func cover()->float: return clampf(cur.cov.size()/need(cur),0,1) if not cur.is_empty() else 0.0
+func need(s)->float: return minf(44.0,s.sz.x*s.sz.y*16.0*.22) # celdas de 25 cm
 func _stand(): # al dejar de pintar, Kai sale del encuadre de la pieza por el lado mas cercano
 	var aside=smoothstep(1.1,1.5,idle); var x=(target-cur.o).dot(cur.u); var ax=x-1.1
 	if aside>0 and not cur.cov.is_empty():
@@ -65,7 +86,7 @@ func set_cap(c:String):
 	nextcap=c; capT=.001; pl.fx.emit("cap",pl.global_position+Vector3.UP,.5)
 func set_tool(t:String):
 	if painting: end()
-	tool=t; pl.pt.tool=t; if not cur.is_empty(): _show(t); pl.rig.mask.visible=t=="can"
+	tool=t; pl.pt.tool=t; if not cur.is_empty(): _show(t); pl.rig.set_mask(t=="can")
 func shake(): if tool=="can" and shakeT<=0: shakeT=1.15
 func spec()->Dictionary: return CAPS[cap] if tool=="can" else TOOLS[tool]
 func radius()->float: var s=spec(); return s.r*(lerpf(.62,1.75,clampf((dist-.05)/.35,0,1)) if tool=="can" else 1.0)
